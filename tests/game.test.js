@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { launch, step } from "../js/physics.js";
+import { LEVELS, SKIES } from "../js/levels.js";
+import { SIZE, firstTries, nextTries } from "../js/learner.js";
+
+function makeRandom(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function fly(level, angle, power) {
+  const comet = launch(level, angle, power);
+  while (comet.state === "fly") step(level, comet);
+  comet.try = [angle, power];
+  return comet;
+}
+const empty = { start: [170, 450], star: [1400, 450], planets: [] };
+
+test("with no planets a comet flies straight", () => {
+  const comet = fly(empty, 0, 0.8);
+  assert.equal(comet.state, "win");
+  assert.equal(comet.v, 450);
+});
+
+test("a planet bends the path towards itself", () => {
+  const below = { ...empty, planets: [{ u: 800, v: 700, r: 80 }] };
+  const comet = launch(below, 0, 0.8);
+  for (let i = 0; i < 100; i++) step(below, comet);
+  assert.ok(comet.v > 450);
+});
+
+test("a comet that touches a planet crashes", () => {
+  assert.equal(fly({ ...empty, planets: [{ u: 800, v: 450, r: 80 }] }, 0, 0.8).state, "crash");
+});
+
+test("every flight ends", () => {
+  for (const level of LEVELS) for (const [angle, power] of firstTries(makeRandom(1))) assert.notEqual(fly(level, angle, power).state, "fly");
+});
+
+test("every level has its own sky", () => assert.equal(SKIES.length, LEVELS.length));
+
+for (const [i, level] of LEVELS.entries()) {
+  test(`level ${i + 1}: the comets learn to hit the star`, () => {
+    const random = makeRandom(i + 1);
+    let comets = firstTries(random).map((t) => fly(level, ...t));
+    const hits = () => comets.filter((c) => c.state === "win").length;
+    const first = hits();
+    for (let round = 1; round < 10 && hits() <= SIZE * 0.7; round++) comets = nextTries(comets, round, random).map((t) => fly(level, ...t));
+    assert.ok(first < SIZE * 0.15, `${first} hits at the start`);
+    assert.ok(hits() > SIZE * 0.6, `${hits()} hits at the end`);
+  });
+}

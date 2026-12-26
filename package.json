@@ -1,0 +1,11 @@
+{
+  "name": "slingstar",
+  "version": "1.0.0",
+  "description": "Pull back, let go, hit the star. Or watch 200 comets learn to do it.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
