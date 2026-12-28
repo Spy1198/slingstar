@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { launch, step } from "../js/physics.js";
-import { LEVELS, SKIES } from "../js/levels.js";
+import { launch, step, planetAt, starAt } from "../js/physics.js";
+import { LEVELS, SKIES, WORLDS, PER_WORLD } from "../js/levels.js";
 import { SIZE, firstTries, nextTries } from "../js/learner.js";
 
 function makeRandom(seed) {
@@ -43,6 +43,34 @@ test("every flight ends", () => {
 });
 
 test("every level has its own sky", () => assert.equal(SKIES.length, LEVELS.length));
+
+test("every world is full", () => assert.equal(LEVELS.length, WORLDS.length * PER_WORLD));
+
+test("a planet with a negative g pushes", () => {
+  const above = { ...empty, planets: [{ u: 800, v: 700, r: 40, g: -5 }] };
+  const comet = launch(above, 0, 0.8);
+  for (let i = 0; i < 100; i++) step(above, comet);
+  assert.ok(comet.v < 450);
+});
+
+test("a comet goes through a wormhole once and keeps its speed", () => {
+  const level = { ...empty, holes: [[600, 450], [1000, 200]] };
+  const comet = launch(level, 0, 0.8);
+  let jumps = 0;
+  while (comet.u < 1200) { step(level, comet); if (comet.jumped) jumps++; }
+  assert.equal(jumps, 1);
+  assert.equal(comet.v, 200);
+  assert.equal(comet.du, 760);
+});
+
+test("moons and moving stars keep their distance", () => {
+  const orbit = { r: 100, turn: 1.5, at: 0.4 };
+  for (const time of [0, 1, 5]) {
+    const [u, v] = planetAt({ u: 800, v: 450, orbit }, time), [a, b] = starAt({ star: [1300, 400], starOrbit: orbit }, time);
+    assert.ok(Math.abs(Math.hypot(u - 800, v - 450) - 100) < 1e-9);
+    assert.ok(Math.abs(Math.hypot(a - 1300, b - 400) - 100) < 1e-9);
+  }
+});
 
 for (const [i, level] of LEVELS.entries()) {
   test(`level ${i + 1}: the comets learn to hit the star`, () => {

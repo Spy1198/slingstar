@@ -6,6 +6,8 @@
 
 Pull back, let go, hit the star. Planets and black holes bend your shot.
 
+There are 54 levels in 6 worlds. Later worlds add moons, white holes that push, wormholes and stars that move.
+
 Or press **Watch 200 comets learn**. In the first round nearly all of them miss. A few rounds later most of them curve round the planets and hit.
 
 It is plain HTML, CSS and JavaScript. There is no framework, no library and no image files in the game apart from its icons. The planets and clouds are made from noise.
@@ -22,6 +24,14 @@ It is an evolutionary algorithm, not a neural network.
 4. The changes get smaller every round. It stops when more than 70% hit, or after 10 rounds.
 
 Nothing tells the comets where the planets are. They only find out how near they came. The code is in [`js/learner.js`](js/learner.js).
+
+## How the levels were made
+
+The first 9 levels came first. For the other 45, a script made random layouts and kept a level only if:
+
+- it can be won, and gets harder through the world
+- the new idea matters: without the moon, wormhole or white hole, most winning shots would miss
+- the 200 comets can learn it from several different starts
 
 ## Run it
 
@@ -41,7 +51,7 @@ The game works offline after the first visit. After changing it, run `node scrip
 |---|---|
 | `js/physics.js` | Gravity, one small step at a time |
 | `js/learner.js` | How the 200 comets learn |
-| `js/levels.js` | The 9 levels and their colours |
+| `js/levels.js` | The 54 levels, the 6 worlds and their colours |
 | `js/pictures.js` | Makes the planets, clouds and glows |
 | `js/main.js` | The page: aiming, drawing, sound and levels |
 | `sw.js` | Keeps a copy, so the game opens without internet |

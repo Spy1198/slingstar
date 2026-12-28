@@ -5,10 +5,10 @@
 // list below. Do not edit the list: run "node scripts/update-files.js".
 
 const FILES = {
-  "index.html": "b743819128c697e4",
+  "index.html": "e278c650e33f4b33",
   "icon.svg": "c9a4138a040babc9",
   "manifest.webmanifest": "86b1cf14c18b03c0",
-  "css/style.css": "38b5e203ee840db0",
+  "css/style.css": "2559558a06800ff0",
   "fonts/outfit-latin-500-normal.woff2": "f0798defa682f47e",
   "fonts/outfit-latin-600-normal.woff2": "5bfedc3097b26c54",
   "fonts/unbounded-latin-700-normal.woff2": "c360ac8002c9a04c",
@@ -16,10 +16,10 @@ const FILES = {
   "icons/icon-512.png": "bc490effe7cd7f84",
   "icons/icon-maskable-512.png": "9a316286d4a29757",
   "js/learner.js": "e0b5ca50c294e8ed",
-  "js/levels.js": "fc6727309a1e6456",
-  "js/main.js": "9b613e6d151fbd8d",
-  "js/physics.js": "fa808daa9d0adf36",
-  "js/pictures.js": "c9bfbdfbbc890983",
+  "js/levels.js": "d62dab35ce8c8212",
+  "js/main.js": "09a0959335113eb7",
+  "js/physics.js": "557a9bd3b29f5821",
+  "js/pictures.js": "d635ceb5b17b5035",
 };
 
 const PREFIX = "slingstar-";
