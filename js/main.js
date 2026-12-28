@@ -1,18 +1,18 @@
-import { LONG, WIDE, STEP, launch, step } from "./physics.js";
-import { LEVELS, SKIES } from "./levels.js";
+import { LONG, WIDE, STEP, MOUTH, launch, step, planetAt, starAt } from "./physics.js";
+import { LEVELS, SKIES, WORLDS, PER_WORLD } from "./levels.js";
 import { clouds, mix, canvas, glowPicture, planetPicture } from "./pictures.js";
 import { SIZE, firstTries, nextTries } from "./learner.js";
 
 const $ = (id) => document.getElementById(id);
 const back = $("back").getContext("2d"), trail = $("trail").getContext("2d"), sky = $("sky").getContext("2d");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let W, H, dpr, scale, left, topEdge, tall, at = 0, level, art = [], stars = [], comet = null, drag = null, ghost = [], path = [], sparks = [], rings = [], shake = 0, shots = 0, swarm = null, wait = 0, won = {}, clock = 0;
+let W, H, dpr, scale, left, topEdge, tall, at = 0, level, art = [], stars = [], comet = null, drag = null, ghost = [], path = [], sparks = [], rings = [], shake = 0, shots = 0, swarm = null, wait = 0, won = {}, clock = 0, world = 0;
 try { won = JSON.parse(localStorage.getItem("slingstar")) || {}; } catch {}
 
 // On a tall screen the world is turned, so you shoot upwards.
 const X = (u, v) => left + (tall ? v : u) * scale, Y = (u, v) => topEdge + (tall ? LONG - u : v) * scale;
 
-const GLOW = { gold: glowPicture("255,196,92"), ice: glowPicture("120,215,255"), pink: glowPicture("255,110,170"), white: glowPicture("235,235,255") };
+const GLOW = { gold: glowPicture("255,196,92"), ice: glowPicture("120,215,255"), pink: glowPicture("255,110,170"), mint: glowPicture("120,255,200"), violet: glowPicture("165,120,255"), white: glowPicture("235,235,255") };
 const SWARM = Array.from({ length: 12 }, (_, i) => { const t = i / 11, c = t < 0.5 ? mix([70, 220, 255], [170, 120, 255], t * 2) : mix([170, 120, 255], [255, 120, 150], t * 2 - 1); return { line: `rgba(${c.map(Math.round)},.6)`, glow: glowPicture(c.map(Math.round).join(","), 48) }; });
 
 function paintBack() {
@@ -28,7 +28,7 @@ function paintBack() {
   back.setTransform(dpr, 0, 0, dpr, 0, 0);
   for (let i = 0; i < (W * H) / 900; i++) { const b = Math.random() ** 3; back.fillStyle = `rgba(255,255,255,${0.12 + b * 0.75})`; back.beginPath(); back.arc(Math.random() * W, Math.random() * H, 0.35 + b * 0.9, 0, 7); back.fill(); }
   // Space bends around the planets.
-  const gap = 58, pull = (u, v) => { let x = u, y = v; for (const p of level.planets) { const a = p.u - u, b = p.v - v, d = Math.hypot(a, b) + 1, k = Math.min(d * 0.8, (p.r * p.r * (p.g || 1) ** 0.6 * 3.2) / (d + p.r)); x += (a / d) * k; y += (b / d) * k; } return [X(x, y), Y(x, y)]; };
+  const gap = 58, pull = (u, v) => { let x = u, y = v; for (const p of level.planets) { if (p.orbit) continue; const a = p.u - u, b = p.v - v, d = Math.hypot(a, b) + 1, g = p.g || 1, k = Math.sign(g) * Math.min(d * 0.8, (p.r * p.r * Math.abs(g) ** 0.6 * 3.2) / (d + p.r)); x += (a / d) * k; y += (b / d) * k; } return [X(x, y), Y(x, y)]; };
   back.lineWidth = 1;
   for (const along of [true, false]) for (let i = -10; i < 40; i++) {
     back.beginPath();
@@ -60,11 +60,18 @@ function tone(from, to, time, volume, type = "sine", later = 0) {
 
 // ---------- the game ----------
 const say = (text) => { $("say").textContent = text; };
-function dots() { $("dots").innerHTML = LEVELS.map((_, i) => `<button data-i="${i}" aria-label="Level ${i + 1}${won[i] ? ", done" : ""}" class="${won[i] ? "won" : ""} ${i === at ? "now" : ""}"><i></i></button>`).join(""); }
+// The menu shows one world at a time.
+function dots() {
+  const first = world * PER_WORLD, all = Array.from({ length: PER_WORLD }, (_, k) => first + k), done = all.filter((i) => won[i]).length;
+  $("world").textContent = `${WORLDS[world].name}  ${done}/${PER_WORLD}`;
+  $("before").disabled = world === 0; $("after").disabled = world === WORLDS.length - 1;
+  $("dots").innerHTML = all.map((i) => `<button data-i="${i}" aria-label="Level ${i + 1}${won[i] ? ", done" : ""}"${i === at ? ' aria-current="true"' : ""} class="${won[i] ? "won" : ""} ${i === at ? "now" : ""}"><i></i></button>`).join("");
+}
+const turnTo = (w) => { world = w; dots(); };
 function open(i) {
-  at = i; level = LEVELS[i]; comet = null; drag = null; swarm = null; ghost = []; path = []; sparks = []; rings = []; shots = 0; wait = 0;
+  at = i; level = LEVELS[i]; world = Math.floor(i / PER_WORLD); comet = null; drag = null; swarm = null; ghost = []; path = []; sparks = []; rings = []; shots = 0; wait = 0;
   trail.clearRect(0, 0, W, H); paintBack(); dots(); $("learn").textContent = "Watch 200 comets learn";
-  say(i === 0 ? "Pull back, let go, hit the star" : i === 1 ? "Planets pull your comet towards them" : level.planets.some((p) => p.hole) ? "Careful, that's a black hole" : "");
+  say(i === 0 ? "Pull back, let go, hit the star" : i === 1 ? "Planets pull your comet towards them" : i % PER_WORLD === 0 ? WORLDS[world].hint : level.planets.some((p) => p.hole) ? "Careful, that's a black hole" : "");
 }
 function aim() {
   const dx = drag.x0 - drag.x, dy = drag.y0 - drag.y, du = tall ? -dy : dx, dv = tall ? dx : dy, far = Math.hypot(du, dv);
@@ -78,16 +85,21 @@ $("sky").addEventListener("pointermove", (e) => { if (drag) { drag.x = e.clientX
 $("sky").addEventListener("pointerup", () => { if (!drag) return; const a = aim(); drag = null; if (a.far > 14) shoot(a.angle, Math.max(0.15, a.power)); });
 $("sky").addEventListener("pointercancel", () => { drag = null; });
 $("dots").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) open(+b.dataset.i); });
+$("before").addEventListener("click", () => turnTo(world - 1)); $("after").addEventListener("click", () => turnTo(world + 1));
 $("learn").addEventListener("click", () => { if (swarm) return open(at); comet = null; drag = null; wait = 0; ghost = []; trail.clearRect(0, 0, W, H); swarm = { round: 0 }; $("learn").textContent = "Stop and play"; nextRound(); });
+
+// Moons and moving stars wait until the comet flies.
+const now = () => (comet ? comet.age : swarm ? swarm.time : 0);
+const goal = () => starAt(level, now());
 
 // ---------- the 200 comets ----------
 function nextRound() {
   const s = swarm, tries = s.all ? nextTries(s.all, s.round) : firstTries();
-  s.round++; s.hits = 0; s.rest = 0; trail.clearRect(0, 0, W, H);
+  s.round++; s.hits = 0; s.rest = 0; s.time = 0; trail.clearRect(0, 0, W, H);
   s.all = tries.map((q, i) => { const c = launch(level, ...q); c.try = q; c.color = SWARM[Math.floor((i / SIZE) * 12)]; return c; });
 }
 
-function line(c, u, v, color, width) { trail.strokeStyle = color; trail.lineWidth = width; trail.beginPath(); trail.moveTo(X(u, v), Y(u, v)); trail.lineTo(X(c.u, c.v), Y(c.u, c.v)); trail.stroke(); }
+function line(c, u, v, color, width) { if (c.jumped) return; trail.strokeStyle = color; trail.lineWidth = width; trail.beginPath(); trail.moveTo(X(u, v), Y(u, v)); trail.lineTo(X(c.u, c.v), Y(c.u, c.v)); trail.stroke(); }
 
 let owed = 0, fade = 0;
 function update(dt) {
@@ -95,15 +107,16 @@ function update(dt) {
   while (owed >= STEP) {
     owed -= STEP;
     if (comet?.state === "fly") {
-      const { u, v } = comet; step(level, comet); path.push([comet.u, comet.v]);
+      const { u, v } = comet; step(level, comet); path.push([comet.u, comet.v, comet.jumped]);
+      if (comet.jumped) { rings.push({ x: X(u, v), y: Y(u, v), r: 6, life: 1, kind: "violet" }); burst(comet.u, comet.v, 14, "violet", 160); tone(300, 900, 0.25, 0.1); }
       const fast = Math.min(1, Math.hypot(comet.du, comet.dv) / 1300);
       line(comet, u, v, `rgba(${Math.round(110 + 145 * fast)},${Math.round(215 - 60 * fast)},${Math.round(255 - 90 * fast)},.9)`, 5 * Math.max(0.6, scale * 1.4));
-      if (comet.state === "win") { burst(...level.star, 90, "gold", 420); shake = calm ? 0 : 10; wait = 1.7; const first = !won[at]; won[at] = 1; try { localStorage.setItem("slingstar", JSON.stringify(won)); } catch {} say(shots === 1 ? "First try!" : `Got it in ${shots} shots`); if (first) dots(); [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 0.09, "sine", i * 0.08)); }
-      else if (comet.state !== "fly") { if (comet.state === "crash") { burst(comet.u, comet.v, 34, comet.hit.hole ? "pink" : "ice", 240); shake = calm ? 0 : 5; tone(140, 40, 0.4, 0.16, "sawtooth"); } ghost = path; wait = comet.state === "crash" ? 0.5 : 0.1; say(comet.near < 130 ? "So close!" : shots === 1 && at === 0 ? "Try again, pull straight back" : ""); }
+      if (comet.state === "win") { burst(...goal(), 90, "gold", 420); shake = calm ? 0 : 10; wait = 1.7; const first = !won[at]; won[at] = 1; try { localStorage.setItem("slingstar", JSON.stringify(won)); } catch {} say(shots === 1 ? "First try!" : `Got it in ${shots} shots`); if (first) dots(); [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 0.09, "sine", i * 0.08)); }
+      else if (comet.state !== "fly") { if (comet.state === "crash") { burst(comet.u, comet.v, 34, comet.hit.hole ? "pink" : comet.hit.g < 0 ? "mint" : "ice", 240); shake = calm ? 0 : 5; tone(140, 40, 0.4, 0.16, "sawtooth"); } ghost = path; wait = comet.state === "crash" ? 0.5 : 0.1; say(comet.near < 130 ? "So close!" : shots === 1 && at === 0 ? "Try again, pull straight back" : ""); }
     }
     if (swarm && !swarm.rest) {
-      let flying = 0;
-      for (const c of swarm.all) { if (c.state !== "fly") continue; const { u, v } = c; step(level, c); line(c, u, v, c.color.line, 1.7); if (c.state === "fly") flying++; else if (c.state === "win") { swarm.hits++; if (swarm.hits % 6 === 1) burst(...level.star, 5, "gold", 220); } }
+      let flying = 0; swarm.time += STEP;
+      for (const c of swarm.all) { if (c.state !== "fly") continue; const { u, v } = c; step(level, c); line(c, u, v, c.color.line, 1.7); if (c.state === "fly") flying++; else if (c.state === "win") { swarm.hits++; if (swarm.hits % 6 === 1) burst(...goal(), 5, "gold", 220); } }
       say(`Try ${swarm.round}: ${swarm.hits} of ${SIZE} hit the star`);
       if (flying <= (swarm.all.some((c) => c.age > 4.5) ? 8 : 0)) swarm.rest = swarm.hits > SIZE * 0.7 || swarm.round >= 10 ? 99 : 0.7;
       if (swarm.rest === 99) { say(`Learned it in ${swarm.round} tries: ${swarm.hits} of ${SIZE} hit`); swarm.done = 3.2; }
@@ -124,23 +137,39 @@ function drawHole(p, x, y) {
   sky.restore();
 }
 
+// A white hole: like a black hole, but it pushes.
+function drawPusher(p, x, y) {
+  const r = p.r * scale; sky.save(); sky.translate(x, y); sky.globalCompositeOperation = "lighter"; glow("mint", 0, 0, r * 5, 0.6);
+  for (let k = 0; k < 4; k++) { const q = (clock * 0.45 + k / 4) % 1; sky.globalAlpha = (1 - q) * 0.7; sky.strokeStyle = "#9dffd9"; sky.lineWidth = r * 0.09 * (1 - q) + 0.6; sky.beginPath(); sky.arc(0, 0, r * (1.1 + q * 2.6), 0, 7); sky.stroke(); }
+  sky.globalAlpha = 1; sky.globalCompositeOperation = "source-over"; const f = sky.createRadialGradient(-r * 0.25, -r * 0.3, 0, 0, 0, r); f.addColorStop(0, "#ffffff"); f.addColorStop(0.6, "#d9fff1"); f.addColorStop(1, "#5fe0b4"); sky.fillStyle = f; sky.beginPath(); sky.arc(0, 0, r, 0, 7); sky.fill(); sky.restore();
+}
+function drawWormhole(x, y, way) {
+  const r = MOUTH * scale; sky.save(); sky.translate(x, y); sky.scale(way, 1); sky.globalCompositeOperation = "lighter"; glow("violet", 0, 0, r * 2.6, 0.7);
+  for (let k = 0; k < 14; k++) { const q = k / 13, a = clock * (2.6 - q * 1.4) + k * 1.9; sky.globalAlpha = 0.25 + 0.6 * q; sky.strokeStyle = `rgb(${mix([255, 170, 240], [130, 110, 255], q).map(Math.round)})`; sky.lineWidth = Math.max(1, r * 0.07); sky.beginPath(); sky.arc(0, 0, r * (0.18 + q * 0.82), a, a + 3.4); sky.stroke(); }
+  sky.restore();
+}
+function orbitLine(u, v, r) { sky.globalAlpha = 0.6; sky.strokeStyle = "#cfe0ff"; sky.lineWidth = 1.6; sky.setLineDash([4, 8]); sky.beginPath(); sky.arc(X(u, v), Y(u, v), r * scale, 0, 7); sky.stroke(); sky.setLineDash([]); }
+
 function draw(dt) {
   // Fading a little every frame never reaches zero, so fade in fewer, bigger steps.
   fade += dt; if (fade > 0.066) { trail.globalCompositeOperation = "destination-out"; trail.fillStyle = `rgba(0,0,0,${1 - Math.exp(-fade * (swarm ? (swarm.rest === 99 ? 0.5 : 1.5) : 1.9))})`; trail.fillRect(0, 0, W, H); trail.globalCompositeOperation = "lighter"; fade = 0; }
   sky.setTransform(dpr, 0, 0, dpr, 0, 0); sky.clearRect(0, 0, W, H); shake *= Math.exp(-dt * 7); if (shake > 0.2) sky.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   sky.globalCompositeOperation = "lighter";
   for (const [x, y, r, p] of stars) glow("white", x, y, r * 5, 0.25 + 0.35 * Math.sin(clock * 1.7 + p) ** 2);
+  if (level.starOrbit) orbitLine(...level.star, level.starOrbit.r);
+  for (const p of level.planets) if (p.orbit) orbitLine(p.u, p.v, p.orbit.r);
   // the star
-  const sx = X(...level.star), sy = Y(...level.star), beat = 1 + 0.07 * Math.sin(clock * 3), gone = comet?.state === "win" ? Math.max(0, 1 - (1.7 - wait) * 3) : 1, S = Math.max(16, 44 * scale) * beat * gone;
+  const sx = X(...goal()), sy = Y(...goal()), beat = 1 + 0.07 * Math.sin(clock * 3), gone = comet?.state === "win" ? Math.max(0, 1 - (1.7 - wait) * 3) : 1, S = Math.max(16, 44 * scale) * beat * gone;
   if (gone > 0) {
     glow("gold", sx, sy, S * 5.4, 0.9); sky.save(); sky.translate(sx, sy); sky.rotate(clock * 0.25); sky.globalAlpha = 0.5;
     for (let k = 0; k < 10; k++) { sky.rotate(Math.PI / 5); const f = sky.createLinearGradient(0, 0, S * 3.4, 0); f.addColorStop(0, "rgba(255,214,130,.5)"); f.addColorStop(1, "rgba(255,190,90,0)"); sky.fillStyle = f; sky.beginPath(); sky.moveTo(0, -S * 0.12); sky.lineTo(S * (2.4 + (k % 2)), 0); sky.lineTo(0, S * 0.12); sky.fill(); }
     sky.globalAlpha = 1; sky.globalCompositeOperation = "source-over"; sky.fillStyle = "#fff4cf"; sky.shadowColor = "#ffc15e"; sky.shadowBlur = 24; sky.lineJoin = "round"; sky.beginPath(); for (let k = 0; k < 10; k++) { const a = (k * Math.PI) / 5, R = k % 2 ? S * 0.48 : S; sky.lineTo(Math.cos(a) * R, Math.sin(a) * R); } sky.closePath(); sky.fill(); sky.strokeStyle = "#ffd36f"; sky.lineWidth = S * 0.16; sky.stroke(); sky.restore();
   }
   sky.globalAlpha = 1; sky.globalCompositeOperation = "source-over";
-  level.planets.forEach((p, i) => { const x = X(p.u, p.v), y = Y(p.u, p.v); if (p.hole) drawHole(p, x, y); else { const s = art[i].width / dpr; sky.drawImage(art[i], x - s / 2, y - s / 2, s, s); } });
+  level.holes?.forEach((end, i) => drawWormhole(X(...end), Y(...end), i ? -1 : 1));
+  level.planets.forEach((p, i) => { const spot = planetAt(p, now()), x = X(...spot), y = Y(...spot); if (p.hole) drawHole(p, x, y); else if (p.g < 0) drawPusher(p, x, y); else { const s = art[i].width / dpr; sky.drawImage(art[i], x - s / 2, y - s / 2, s, s); } });
   sky.globalCompositeOperation = "lighter";
-  if (ghost.length && !swarm) { sky.globalAlpha = 0.3; sky.strokeStyle = "#bcd4ff"; sky.lineWidth = 1.5; sky.setLineDash([2, 7]); sky.beginPath(); ghost.forEach(([u, v], i) => i % 3 || sky.lineTo(X(u, v), Y(u, v))); sky.stroke(); sky.setLineDash([]); }
+  if (ghost.length && !swarm) { sky.globalAlpha = 0.3; sky.strokeStyle = "#bcd4ff"; sky.lineWidth = 1.5; sky.setLineDash([2, 7]); sky.beginPath(); ghost.forEach(([u, v, jumped], i) => (jumped ? sky.moveTo(X(u, v), Y(u, v)) : i % 3 || sky.lineTo(X(u, v), Y(u, v)))); sky.stroke(); sky.setLineDash([]); }
   const cx = X(...level.start), cy = Y(...level.start);
   if (drag) {
     const a = aim();

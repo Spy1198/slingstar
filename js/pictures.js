@@ -19,7 +19,7 @@ export function glowPicture(color, size = 128) {
 // scale: screen pixels for one world unit. at: the level.
 export function planetPicture(p, i, at, scale) {
   const r = Math.max(4, p.r * scale), pad = r * 1.6, size = Math.ceil((r + pad) * 2), c = canvas(size, size), g = c.getContext("2d"), m = size / 2;
-  if (p.hole) return c;
+  if (p.hole || p.g < 0) return c;
   const [base, bright, dark] = PLANETS[(i * 2 + at) % PLANETS.length], seed = i * 13 + at * 7, bands = (i + at) % 2 === 0;
   const air = g.createRadialGradient(m, m, r * 0.9, m, m, r * 1.55);
   air.addColorStop(0, `rgba(${bright},.5)`); air.addColorStop(0.25, `rgba(${base},.2)`); air.addColorStop(1, `rgba(${base},0)`);
