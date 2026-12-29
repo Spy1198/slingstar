@@ -72,6 +72,20 @@ test("moons and moving stars keep their distance", () => {
   }
 });
 
+test("dust slows a comet and a ring makes it faster, once", () => {
+  const speed = (c) => Math.hypot(c.du, c.dv);
+  const slow = launch(empty, 0, 0.8), quick = launch(empty, 0, 0.8), start = speed(slow);
+  for (let i = 0; i < 100; i++) { step({ ...empty, dust: [{ u: 500, v: 450, r: 200 }] }, slow); step({ ...empty, rings: [[500, 450]] }, quick); }
+  assert.ok(speed(slow) < start);
+  assert.ok(Math.abs(speed(quick) - start * 1.5) < 1e-6);
+});
+
+test("wind blows a comet along", () => {
+  const level = { ...empty, wind: [0, 150] }, comet = launch(level, 0, 0.8);
+  for (let i = 0; i < 100; i++) step(level, comet);
+  assert.ok(comet.v > 450);
+});
+
 for (const [i, level] of LEVELS.entries()) {
   test(`level ${i + 1}: the comets learn to hit the star`, () => {
     const random = makeRandom(i + 1);
