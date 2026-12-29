@@ -16,9 +16,9 @@ const FILES = {
   "icons/icon-512.png": "bc490effe7cd7f84",
   "icons/icon-maskable-512.png": "9a316286d4a29757",
   "js/learner.js": "e0b5ca50c294e8ed",
-  "js/levels.js": "d62dab35ce8c8212",
-  "js/main.js": "09a0959335113eb7",
-  "js/physics.js": "557a9bd3b29f5821",
+  "js/levels.js": "0880577cbb0a2d3b",
+  "js/main.js": "3de1c6e0c3e04aaf",
+  "js/physics.js": "47fd04a5a5ba2a18",
   "js/pictures.js": "d635ceb5b17b5035",
 };
 

@@ -6,7 +6,7 @@
 
 Pull back, let go, hit the star. Planets and black holes bend your shot.
 
-There are 54 levels in 6 worlds. Later worlds add moons, white holes that push, wormholes and stars that move.
+There are 81 levels in 9 worlds. Later worlds add moons, white holes that push, wormholes, stars that move, dust that slows you down, rings that speed you up, and wind.
 
 Or press **Watch 200 comets learn**. In the first round nearly all of them miss. A few rounds later most of them curve round the planets and hit.
 
@@ -27,10 +27,10 @@ Nothing tells the comets where the planets are. They only find out how near they
 
 ## How the levels were made
 
-The first 9 levels came first. For the other 45, a script made random layouts and kept a level only if:
+The first 9 levels came first. For the other 72, a script made random layouts and kept a level only if:
 
 - it can be won, and gets harder through the world
-- the new idea matters: without the moon, wormhole or white hole, most winning shots would miss
+- the new idea matters: without the moon, wormhole, dust or wind, most winning shots would miss
 - the 200 comets can learn it from several different starts
 
 ## Run it
@@ -49,9 +49,9 @@ The game works offline after the first visit. After changing it, run `node scrip
 
 | File | What it does |
 |---|---|
-| `js/physics.js` | Gravity, one small step at a time |
+| `js/physics.js` | Gravity, dust, rings and wind, one small step at a time |
 | `js/learner.js` | How the 200 comets learn |
-| `js/levels.js` | The 54 levels, the 6 worlds and their colours |
+| `js/levels.js` | The 81 levels, the 9 worlds and their colours |
 | `js/pictures.js` | Makes the planets, clouds and glows |
 | `js/main.js` | The page: aiming, drawing, sound and levels |
 | `sw.js` | Keeps a copy, so the game opens without internet |
