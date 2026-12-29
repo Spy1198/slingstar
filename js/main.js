@@ -1,4 +1,4 @@
-import { LONG, WIDE, STEP, MOUTH, launch, step, planetAt, starAt } from "./physics.js";
+import { LONG, WIDE, STEP, MOUTH, RING, launch, step, planetAt, starAt } from "./physics.js";
 import { LEVELS, SKIES, WORLDS, PER_WORLD } from "./levels.js";
 import { clouds, mix, canvas, glowPicture, planetPicture } from "./pictures.js";
 import { SIZE, firstTries, nextTries } from "./learner.js";
@@ -12,7 +12,7 @@ try { won = JSON.parse(localStorage.getItem("slingstar")) || {}; } catch {}
 // On a tall screen the world is turned, so you shoot upwards.
 const X = (u, v) => left + (tall ? v : u) * scale, Y = (u, v) => topEdge + (tall ? LONG - u : v) * scale;
 
-const GLOW = { gold: glowPicture("255,196,92"), ice: glowPicture("120,215,255"), pink: glowPicture("255,110,170"), mint: glowPicture("120,255,200"), violet: glowPicture("165,120,255"), white: glowPicture("235,235,255") };
+const GLOW = { gold: glowPicture("255,196,92"), ice: glowPicture("120,215,255"), pink: glowPicture("255,110,170"), mint: glowPicture("120,255,200"), violet: glowPicture("165,120,255"), white: glowPicture("235,235,255"), dust: glowPicture("214,150,104") };
 const SWARM = Array.from({ length: 12 }, (_, i) => { const t = i / 11, c = t < 0.5 ? mix([70, 220, 255], [170, 120, 255], t * 2) : mix([170, 120, 255], [255, 120, 150], t * 2 - 1); return { line: `rgba(${c.map(Math.round)},.6)`, glow: glowPicture(c.map(Math.round).join(","), 48) }; });
 
 function paintBack() {
@@ -109,6 +109,7 @@ function update(dt) {
     if (comet?.state === "fly") {
       const { u, v } = comet; step(level, comet); path.push([comet.u, comet.v, comet.jumped]);
       if (comet.jumped) { rings.push({ x: X(u, v), y: Y(u, v), r: 6, life: 1, kind: "violet" }); burst(comet.u, comet.v, 14, "violet", 160); tone(300, 900, 0.25, 0.1); }
+      if (comet.boosted) { rings.push({ x: X(u, v), y: Y(u, v), r: 6, life: 1, kind: "gold" }); burst(comet.u, comet.v, 12, "gold", 200); tone(400, 1300, 0.22, 0.09, "triangle"); }
       const fast = Math.min(1, Math.hypot(comet.du, comet.dv) / 1300);
       line(comet, u, v, `rgba(${Math.round(110 + 145 * fast)},${Math.round(215 - 60 * fast)},${Math.round(255 - 90 * fast)},.9)`, 5 * Math.max(0.6, scale * 1.4));
       if (comet.state === "win") { burst(...goal(), 90, "gold", 420); shake = calm ? 0 : 10; wait = 1.7; const first = !won[at]; won[at] = 1; try { localStorage.setItem("slingstar", JSON.stringify(won)); } catch {} say(shots === 1 ? "First try!" : `Got it in ${shots} shots`); if (first) dots(); [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 0.09, "sine", i * 0.08)); }
@@ -148,6 +149,30 @@ function drawWormhole(x, y, way) {
   for (let k = 0; k < 14; k++) { const q = k / 13, a = clock * (2.6 - q * 1.4) + k * 1.9; sky.globalAlpha = 0.25 + 0.6 * q; sky.strokeStyle = `rgb(${mix([255, 170, 240], [130, 110, 255], q).map(Math.round)})`; sky.lineWidth = Math.max(1, r * 0.07); sky.beginPath(); sky.arc(0, 0, r * (0.18 + q * 0.82), a, a + 3.4); sky.stroke(); }
   sky.restore();
 }
+// Dust: soft clouds that slow the comet.
+function drawDust(d) {
+  const x = X(d.u, d.v), y = Y(d.u, d.v), r = d.r * scale; sky.globalCompositeOperation = "lighter";
+  for (let k = 0; k < 9; k++) { const a = k * 2.4 + clock * 0.06 * (k % 2 ? 1 : -1), far = r * 0.55 * Math.sqrt(k / 9); glow("dust", x + Math.cos(a) * far, y + Math.sin(a) * far, r * 0.95, 0.3); }
+  for (let k = 0; k < 26; k++) { const a = k * 2.4 + clock * 0.1, far = r * 0.94 * Math.sqrt((k + 0.5) / 26); glow("dust", x + Math.cos(a) * far, y + Math.sin(a) * far, 5, 0.8); }
+  sky.globalCompositeOperation = "source-over"; sky.globalAlpha = 0.45; sky.strokeStyle = "#e8b98c"; sky.lineWidth = 1.5; sky.setLineDash([2, 6]); sky.beginPath(); sky.arc(x, y, r, 0, 7); sky.stroke(); sky.setLineDash([]); sky.globalAlpha = 1;
+}
+// A ring that makes the comet faster. The arrows run outwards.
+function drawRing(x, y) {
+  const r = RING * scale; sky.save(); sky.translate(x, y); sky.globalCompositeOperation = "lighter"; glow("gold", 0, 0, r * 1.9, 0.4);
+  sky.strokeStyle = "#ffd98a"; sky.lineWidth = Math.max(2, r * 0.12); sky.beginPath(); sky.arc(0, 0, r, 0, 7); sky.stroke(); sky.rotate(clock * 0.7); sky.lineWidth = Math.max(1.4, r * 0.08);
+  for (let k = 0; k < 3; k++) { sky.rotate((Math.PI * 2) / 3); const q = (clock * 0.9) % 1, d = r * (0.1 + 0.6 * q), s = r * 0.2; sky.globalAlpha = Math.sin(q * Math.PI); sky.beginPath(); sky.moveTo(d - s, -s); sky.lineTo(d, 0); sky.lineTo(d - s, s); sky.stroke(); }
+  sky.restore();
+}
+// Wind: streaks that drift the way it blows.
+function drawWind([au, av]) {
+  const power = Math.hypot(au, av), du = au / power, dv = av / power, w = LONG + 400, h = WIDE + 400;
+  sky.strokeStyle = "#bfe3ff"; sky.lineCap = "round"; sky.lineWidth = 1.6;
+  for (let k = 0; k < 60; k++) {
+    const go = clock * power * (0.9 + (k % 5) * 0.16), u = ((((k * 0.618) % 1) * w + du * go) % w + w) % w - 200, v = ((((k * 0.7549) % 1) * h + dv * go) % h + h) % h - 200, long = 30 + power * 0.22;
+    sky.globalAlpha = 0.22 + 0.08 * (k % 4); sky.beginPath(); sky.moveTo(X(u, v), Y(u, v)); sky.lineTo(X(u + du * long, v + dv * long), Y(u + du * long, v + dv * long)); sky.stroke();
+  }
+  sky.globalAlpha = 1;
+}
 function orbitLine(u, v, r) { sky.globalAlpha = 0.6; sky.strokeStyle = "#cfe0ff"; sky.lineWidth = 1.6; sky.setLineDash([4, 8]); sky.beginPath(); sky.arc(X(u, v), Y(u, v), r * scale, 0, 7); sky.stroke(); sky.setLineDash([]); }
 
 function draw(dt) {
@@ -156,6 +181,8 @@ function draw(dt) {
   sky.setTransform(dpr, 0, 0, dpr, 0, 0); sky.clearRect(0, 0, W, H); shake *= Math.exp(-dt * 7); if (shake > 0.2) sky.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   sky.globalCompositeOperation = "lighter";
   for (const [x, y, r, p] of stars) glow("white", x, y, r * 5, 0.25 + 0.35 * Math.sin(clock * 1.7 + p) ** 2);
+  sky.globalAlpha = 1; if (level.wind) drawWind(level.wind);
+  level.dust?.forEach(drawDust);
   if (level.starOrbit) orbitLine(...level.star, level.starOrbit.r);
   for (const p of level.planets) if (p.orbit) orbitLine(p.u, p.v, p.orbit.r);
   // the star
@@ -167,6 +194,7 @@ function draw(dt) {
   }
   sky.globalAlpha = 1; sky.globalCompositeOperation = "source-over";
   level.holes?.forEach((end, i) => drawWormhole(X(...end), Y(...end), i ? -1 : 1));
+  level.rings?.forEach((ring) => drawRing(X(...ring), Y(...ring)));
   level.planets.forEach((p, i) => { const spot = planetAt(p, now()), x = X(...spot), y = Y(...spot); if (p.hole) drawHole(p, x, y); else if (p.g < 0) drawPusher(p, x, y); else { const s = art[i].width / dpr; sky.drawImage(art[i], x - s / 2, y - s / 2, s, s); } });
   sky.globalCompositeOperation = "lighter";
   if (ghost.length && !swarm) { sky.globalAlpha = 0.3; sky.strokeStyle = "#bcd4ff"; sky.lineWidth = 1.5; sky.setLineDash([2, 7]); sky.beginPath(); ghost.forEach(([u, v, jumped], i) => (jumped ? sky.moveTo(X(u, v), Y(u, v)) : i % 3 || sky.lineTo(X(u, v), Y(u, v)))); sky.stroke(); sky.setLineDash([]); }

@@ -15,7 +15,7 @@ export const starAt = (level, time) => round(...level.star, level.starOrbit, tim
 // One small step in time. Every planet pulls, and closer planets pull harder.
 // A planet with a negative g pushes.
 export function step(level, c) {
-  let au = 0, av = 0;
+  let [au, av] = level.wind || [0, 0];
   for (const p of level.planets) {
     const [pu, pv] = planetAt(p, c.age), x = pu - c.u, y = pv - c.v, d2 = x * x + y * y, d = Math.sqrt(d2);
     if (d < p.r + 6) { c.state = "crash"; c.hit = p; return; }
@@ -23,6 +23,8 @@ export function step(level, c) {
     au += a * x; av += a * y;
   }
   c.du += au * STEP; c.dv += av * STEP;
+  if (level.dust?.some((d) => inside(d, c))) { c.du *= SLOW; c.dv *= SLOW; }
+  if (level.rings) throughRing(level.rings, c);
   c.u += c.du * STEP; c.v += c.dv * STEP;
   c.age += STEP;
   if (level.holes) throughWormhole(level.holes, c);
@@ -30,6 +32,20 @@ export function step(level, c) {
   if (s < c.near) c.near = s;
   if (s < 56) c.state = "win";
   else if (c.age > LIFE || c.u < -350 || c.u > LONG + 350 || c.v < -350 || c.v > WIDE + 350) c.state = "lost";
+}
+
+const inside = (o, c) => Math.hypot(o.u - c.u, o.v - c.v) < o.r;
+
+// Dust takes away about 60% of the speed every second.
+const SLOW = Math.exp(-0.9 * STEP);
+
+// A ring makes the comet half as fast again. It has to leave the ring before that can happen again.
+export const RING = 50, FASTER = 1.5;
+function throughRing(rings, c) {
+  const there = rings.some(([u, v]) => inside({ u, v, r: RING }, c));
+  c.boosted = there && !c.inRing;
+  c.inRing = there;
+  if (c.boosted) { c.du *= FASTER; c.dv *= FASTER; }
 }
 
 // Into one end, out of the other, just as fast and in the same direction.
